@@ -1,0 +1,80 @@
+name: Build Windows Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        working-directory: watermarker
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Build executable
+        working-directory: watermarker
+        run: |
+          pyinstaller --noconfirm --name Watermarker ^
+            --add-data "watermarker/templates;watermarker/templates" ^
+            --hidden-import Pillow ^
+            -w watermarker/app.py
+
+      - name: Build onefile executable
+        working-directory: watermarker
+        run: |
+          pyinstaller --noconfirm --onefile --name WatermarkerOnefile ^
+            --add-data "watermarker/templates;watermarker/templates" ^
+            --hidden-import Pillow ^
+            -w watermarker/app.py
+
+      - name: Archive build
+        run: |
+          powershell Compress-Archive -Path "watermarker\\dist\\Watermarker" -DestinationPath Watermarker-win64.zip
+
+      - name: Generate checksums
+        run: |
+          powershell Get-FileHash Watermarker-win64.zip -Algorithm SHA256 | ForEach-Object { $_.Hash + '  ' + $_.Path } > checksums.txt
+          powershell Get-FileHash "watermarker\\dist\\WatermarkerOnefile.exe" -Algorithm SHA256 | ForEach-Object { $_.Hash + '  ' + $_.Path } >> checksums.txt
+
+      - name: Create slim directory build
+        run: |
+          echo Duplicating directory build to Watermarker-slim
+          powershell Copy-Item -Recurse -Force watermarker\dist\Watermarker watermarker\dist\Watermarker-slim
+          echo Removing unused PySide6 modules...
+          $remove = @('Qt3DCore','Qt3DRender','Qt3DInput','Qt3DLogic','Qt3DAnimation','QtCharts','QtDataVisualization','QtNetwork','QtSql','QtTest','QtConcurrent','QtWebEngineCore','QtWebEngineWidgets','QtWebSockets','QtPositioning','QtLocation','QtMultimedia','QtMultimediaWidgets','QtPdf','QtSensors','QtStateMachine','QtHelp')
+          foreach ($m in $remove) {
+            Get-ChildItem -Path "watermarker/dist/Watermarker-slim/PySide6" -Filter "$m*" -ErrorAction SilentlyContinue | Remove-Item -Force -Recurse -ErrorAction SilentlyContinue
+          }
+          echo Removing translations except zh_CN and en
+          $trans = "watermarker/dist/Watermarker-slim/PySide6/translations"
+          if (Test-Path $trans) {
+            Get-ChildItem $trans -Filter *.qm | Where-Object { $_.Name -notmatch 'zh_CN|en' } | Remove-Item -Force
+          }
+          echo Creating slim zip
+          powershell Compress-Archive -Path "watermarker/dist/Watermarker-slim" -DestinationPath Watermarker-win64-slim.zip
+          powershell Get-FileHash Watermarker-win64-slim.zip -Algorithm SHA256 | ForEach-Object { $_.Hash + '  ' + $_.Path } >> checksums.txt
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+            files: |
+              Watermarker-win64.zip
+              watermarker/dist/WatermarkerOnefile.exe
+              checksums.txt
+            Watermarker-win64-slim.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

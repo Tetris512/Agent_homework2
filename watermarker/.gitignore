@@ -1,0 +1,50 @@
+# Python virtual environments
+venv/
+.env/
+.venv/
+
+# PyInstaller build outputs
+dist/
+build/
+*.spec
+
+# Logs and cache
+*.log
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# IDE / editor
+.vscode/
+.idea/
+*.iml
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Test / coverage
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Packaging artifacts
+*.egg-info/
+.eggs/
+
+# Notebook checkpoints
+.ipynb_checkpoints/
+
+# Local data / temp
+*.tmp
+*.bak
+~$*
+
+# Optional: exclude compressed releases (keep if you want to version them)
+Watermarker-win64.zip
+Watermarker-win64-slim.zip
+checksums.txt
+
+# If you build onefile exe locally outside dist
+Watermarker.exe
